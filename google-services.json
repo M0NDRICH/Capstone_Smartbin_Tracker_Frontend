@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "955146254305",
+    "project_id": "pushnotificationsmartbin",
+    "storage_bucket": "pushnotificationsmartbin.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:955146254305:android:6b69de125888662b1604a0",
+        "android_client_info": {
+          "package_name": "com.smartbintracker.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4yoULdw3exc8K6EnPBzJH0EteACVwMuE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
