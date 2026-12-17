@@ -1,11 +1,34 @@
+import { getLatestSmartBinData } from "@/services/apiService";
 import { ThemeContext } from "@/styles/ThemeContext";
 import { fontSizes } from "@/styles/typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useContext } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import * as Notifications from "expo-notifications";
+import { useCallback, useContext, useEffect, useState } from "react";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-function InfoBoard({ theme }: { theme: any }) {
+// const recyclable_api_url = "";
+// const nonrecyclable_api_url = "";
+
+function InfoBoard({
+  theme,
+  recyclableFillLevel,
+  nonRecyclableFillLevel,
+}: {
+  theme: any;
+  recyclableFillLevel: number;
+  nonRecyclableFillLevel: number;
+}) {
   const styles = getStyles(theme);
+  const MAX_BAR_HEIGHT = 200;
+  const recyclableBarHeight = recyclableFillLevel * 2;
+  const nonrecyclableBarHeight = nonRecyclableFillLevel * 2;
+
   return (
     <>
       <Text style={[styles.text, { fontSize: fontSizes.xl }]}>
@@ -13,7 +36,7 @@ function InfoBoard({ theme }: { theme: any }) {
       </Text>
       <View style={[styles.infoBoard, styles.border, { padding: 16 }]}>
         {/* <Text style={styles.text}>Smart Bin Tracker Board</Text> */}
-        <View style={{ flexDirection: "row" }}>
+        <View style={{ flexDirection: "row", height: "100%" }}>
           <View
             style={{ flexDirection: "column", justifyContent: "space-between" }}
           >
@@ -26,10 +49,14 @@ function InfoBoard({ theme }: { theme: any }) {
               flexDirection: "row",
               justifyContent: "space-around",
               flex: 1,
+              alignItems: "flex-end",
+              height: "100%",
             }}
           >
-            <View style={[styles.bar1]}></View>
-            <View style={[styles.bar2]}></View>
+            <View style={[styles.bar1, { height: recyclableBarHeight }]}></View>
+            <View
+              style={[styles.bar2, { height: nonrecyclableBarHeight }]}
+            ></View>
           </View>
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-around" }}>
@@ -41,8 +68,17 @@ function InfoBoard({ theme }: { theme: any }) {
   );
 }
 
-function AdditionalInfos({ theme }: { theme: any }) {
+function AdditionalInfos({
+  theme,
+  recyclableCount,
+  nonRecyclableCount,
+}: {
+  theme: any;
+  recyclableCount: number;
+  nonRecyclableCount: number;
+}) {
   const styles = getStyles(theme);
+
   return (
     <>
       {/* // <View style={{ flex: 1, marginTop: 16, width: 325 }}>
@@ -87,7 +123,7 @@ function AdditionalInfos({ theme }: { theme: any }) {
               Recyclable
             </Text>
           </View>
-          <Text style={{ color: theme.primaryText }}>6</Text>
+          <Text style={{ color: theme.primaryText }}>{recyclableCount}</Text>
         </View>
         <View
           style={[
@@ -115,22 +151,113 @@ function AdditionalInfos({ theme }: { theme: any }) {
               Non-Recyclable
             </Text>
           </View>
-          <Text style={{ color: theme.primaryText }}>14</Text>
+          <Text style={{ color: theme.primaryText }}>{nonRecyclableCount}</Text>
         </View>
       </View>
     </>
   );
 }
 
+// const loadDashBoardData = async () => {
+//   try {
+//     const data = await getLatestSmartBinData();
+
+//     setRecyclableFillLevel(data.recyclableFillLevel);
+//     setNonRecyclableFillLevel(data.nonrecyclablefillLevel);
+
+//     setRecyclableCount(data.recyclablewastecount);
+//     setNonRecyclableCount(data.nonrecyclablewastecount);
+//   } catch (error) {
+//     console.log("Failed to load dashboard data: ", error);
+//   }
+// };
+
 export default function Index() {
   const { theme } = useContext(ThemeContext);
   const styles = getStyles(theme);
 
+  const [recyclableFillLevel, setRecyclableFillLevel] = useState(0);
+  const [nonRecyclableFillLevel, setNonRecyclableFillLevel] = useState(0);
+
+  const [recyclableCount, setRecyclableCount] = useState(0);
+  const [nonRecyclableCount, setNonRecyclableCount] = useState(0);
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadDashBoardData = useCallback(async () => {
+    try {
+      const data = await getLatestSmartBinData();
+
+      console.log("Smart Bin Data: ", data);
+
+      setRecyclableFillLevel(data.recyclableBinFillLevel);
+      setNonRecyclableFillLevel(data.nonRecyclableBinFillLevel);
+
+      setRecyclableCount(data.recyclableWasteCount);
+      setNonRecyclableCount(data.nonRecyclableWasteCount);
+    } catch (error) {
+      console.log("Failed to load dashboard data:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashBoardData();
+  }, [loadDashBoardData]);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        console.log("Notification received:", notification);
+
+        loadDashBoardData();
+      },
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [loadDashBoardData]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+
+    try {
+      await loadDashBoardData();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadDashBoardData]);
+
   return (
-    <View style={styles.container}>
-      <InfoBoard theme={theme} />
-      <AdditionalInfos theme={theme} />
-    </View>
+    // <View style={styles.container}>
+    //   <InfoBoard
+    //     theme={theme}
+    //     recyclableFillLevel={recyclableFillLevel}
+    //     nonRecyclableFillLevel={nonRecyclableFillLevel}
+    //   />
+    //   <AdditionalInfos
+    //     theme={theme}
+    //     recyclableCount={recyclableCount}
+    //     nonRecyclableCount={nonRecyclableCount}
+    //   />
+    // </View>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
+      <InfoBoard
+        theme={theme}
+        recyclableFillLevel={recyclableFillLevel}
+        nonRecyclableFillLevel={nonRecyclableFillLevel}
+      />
+      <AdditionalInfos
+        theme={theme}
+        recyclableCount={recyclableCount}
+        nonRecyclableCount={nonRecyclableCount}
+      />
+    </ScrollView>
   );
 }
 
@@ -178,12 +305,12 @@ const getStyles = (theme: any) =>
     },
     bar1: {
       width: 50,
-      height: 200,
+      // height: 200,
       backgroundColor: theme.recyclableBarColor,
     },
     bar2: {
       width: 50,
-      height: 200,
+      // height: 200,
       backgroundColor: theme.nonRecyclableBarColor,
     },
     btn: {
